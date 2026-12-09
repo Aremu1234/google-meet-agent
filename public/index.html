@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Google Meet Agent</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg: #f6f7fb; --card: #ffffff; --text: #17202a; --muted: #5d6d7e;
+      --border: #dfe5ec; --accent: #1a73e8; --accent-text: #ffffff;
+      --ok: #137333; --err: #b3261e; --chip: #eef3fd;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #111418; --card: #1b2027; --text: #edf1f5; --muted: #a7b3c0;
+        --border: #303842; --accent: #8ab4f8; --accent-text: #10233f;
+        --ok: #81c995; --err: #f28b82; --chip: #243145;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    main { max-width: 860px; margin: 0 auto; padding: 32px 18px 56px; }
+    h1 { font-size: 1.9rem; margin: 0 0 6px; }
+    h2 { font-size: 1.1rem; margin: 0 0 14px; }
+    .sub { color: var(--muted); margin: 0 0 22px; line-height: 1.5; }
+    .card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px; margin-bottom: 18px;
+    }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 620px) { .grid { grid-template-columns: 1fr; } }
+    label { display: block; font-size: .85rem; color: var(--muted); margin-bottom: 5px; }
+    input, textarea, select {
+      width: 100%; padding: 11px 12px; border: 1px solid var(--border);
+      border-radius: 10px; background: var(--card); color: var(--text);
+      font: inherit; margin-bottom: 12px;
+    }
+    textarea { min-height: 64px; resize: vertical; }
+    button, .button {
+      border: 0; border-radius: 999px; padding: 11px 18px; font: inherit;
+      font-weight: 600; cursor: pointer; text-decoration: none;
+      background: var(--accent); color: var(--accent-text);
+      display: inline-block;
+    }
+    button.secondary, .button.secondary {
+      background: transparent; color: var(--accent);
+      border: 1px solid var(--accent);
+    }
+    button:disabled { opacity: .55; cursor: wait; }
+    .pill {
+      font-size: .82rem; font-weight: 600; padding: 5px 11px;
+      border-radius: 999px; border: 1px solid var(--border); color: var(--muted);
+    }
+    .pill.ok { color: var(--ok); border-color: var(--ok); }
+    .chip {
+      background: var(--chip); color: var(--text); font-weight: 500;
+      padding: 7px 12px; font-size: .85rem;
+    }
+    .examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .message { display: none; line-height: 1.5; margin: 0 0 18px; }
+    .message.error { display: block; color: var(--err); }
+    .message.success { display: block; color: var(--ok); }
+    #result { display: none; }
+    #result a.meet {
+      font-size: 1.15rem; font-weight: 700; color: var(--accent);
+      word-break: break-all;
+    }
+    .muted { color: var(--muted); line-height: 1.55; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Google Meet Agent</h1>
+  <p class="sub">
+    Tell the agent to create a Google Meet link instantly, or schedule a
+    meeting for a specific day and time. The link comes back here as soon
+    as Google creates it.
+  </p>
+
+  <p id="message" class="message" role="status"></p>
+
+  <section class="card">
+    <div class="row" style="justify-content: space-between;">
+      <span id="status" class="pill">Checking Google Calendar…</span>
+      <span class="row">
+        <a id="connect" class="button hidden" href="/auth/google">Connect Google Calendar</a>
+        <button id="disconnect" class="secondary hidden" type="button">Disconnect</button>
+      </span>
+    </div>
+    <div id="passwordBox" class="hidden" style="margin-top: 16px;">
+      <label for="password">App password</label>
+      <div class="row">
+        <input id="password" type="password" autocomplete="current-password"
+               style="flex: 1; min-width: 200px; margin-bottom: 0;">
+        <button id="login" type="button">Unlock</button>
+      </div>
+    </div>
+    <p id="setupHint" class="muted hidden">
+      Google sign-in is not configured yet. Set <code>GOOGLE_CLIENT_ID</code>
+      and <code>GOOGLE_CLIENT_SECRET</code> as described in the README, then restart the app.
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>Tell the agent</h2>
+    <label for="command">Command</label>
+    <textarea id="command" placeholder="Create a Google Meet now called Team Sync"></textarea>
+    <button id="runCommand" type="button">Create meeting</button>
+    <div class="examples">
+      <button class="chip" type="button">Create a Google Meet now</button>
+      <button class="chip" type="button">Create an instant meeting called Team Sync for 45 minutes</button>
+      <button class="chip" type="button">Schedule a meeting tomorrow at 3pm called Project Review</button>
+      <button class="chip" type="button">Schedule a meeting on Friday at 10:30am for 1 hour</button>
+    </div>
+    <p class="muted">
+      Add guests by including their email addresses in the command, for
+      example “…with ada@example.com”. They will receive a calendar invitation.
+    </p>
+  </section>
+
+  <section class="card">
+    <h2>Or use the form</h2>
+    <label for="title">Meeting title</label>
+    <input id="title" placeholder="Project Review">
+    <div class="grid">
+      <div>
+        <label for="date">Date (for scheduling)</label>
+        <input id="date" type="date">
+      </div>
+      <div>
+        <label for="time">Time (for scheduling)</label>
+        <input id="time" type="time">
+      </div>
+      <div>
+        <label for="duration">Duration (minutes)</label>
+        <input id="duration" type="number" min="5" max="1440" step="5" value="30">
+      </div>
+      <div>
+        <label for="attendees">Guest emails (comma separated)</label>
+        <input id="attendees" placeholder="ada@example.com, bola@example.com">
+      </div>
+    </div>
+    <label for="description">Description (optional)</label>
+    <textarea id="description"></textarea>
+    <div class="row">
+      <button id="instant" type="button">Create instant Meet link</button>
+      <button id="schedule" class="secondary" type="button">Schedule meeting</button>
+    </div>
+  </section>
+
+  <section id="result" class="card" aria-live="polite">
+    <h2 id="resultTitle">Your meeting is ready</h2>
+    <p><a id="meetLink" class="meet" href="#" target="_blank" rel="noopener"></a></p>
+    <p id="resultWhen" class="muted"></p>
+    <div class="row">
+      <button id="copy" type="button">Copy Meet link</button>
+      <a id="join" class="button secondary" href="#" target="_blank" rel="noopener">Join meeting</a>
+      <a id="eventLink" class="button secondary hidden" href="#" target="_blank" rel="noopener">Open calendar event</a>
+    </div>
+  </section>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Africa/Lagos";
+  let lastMeetLink = "";
+
+  function showMessage(text, kind = "error") {
+    const el = $("message");
+    el.textContent = text;
+    el.className = "message " + kind;
+  }
+  function clearMessage() { $("message").className = "message"; $("message").textContent = ""; }
+
+  async function api(path, body) {
+    const response = await fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body || {}),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Something went wrong. Please try again.");
+    return data;
+  }
+
+  async function refreshStatus() {
+    try {
+      const status = await (await fetch("/api/status")).json();
+      const pill = $("status");
+      $("passwordBox").classList.toggle("hidden", !(status.password_required && !status.authenticated));
+      $("setupHint").classList.toggle("hidden", status.google_configured);
+      $("connect").classList.toggle("hidden", !status.google_configured || status.google_connected);
+      $("disconnect").classList.toggle("hidden", !status.google_connected);
+      if (!status.google_configured) pill.textContent = "Google sign-in not configured";
+      else if (status.google_connected) { pill.textContent = "Google Calendar connected"; pill.classList.add("ok"); }
+      else { pill.textContent = "Google Calendar not connected"; pill.classList.remove("ok"); }
+    } catch {
+      $("status").textContent = "Could not reach the app server";
+    }
+  }
+
+  function showResult(meeting) {
+    lastMeetLink = meeting.meet_link;
+    $("resultTitle").textContent = meeting.title;
+    $("meetLink").href = meeting.meet_link;
+    $("meetLink").textContent = meeting.meet_link;
+    $("join").href = meeting.meet_link;
+    const when = new Date(meeting.start).toLocaleString(undefined, {
+      weekday: "long", day: "numeric", month: "long", year: "numeric",
+      hour: "numeric", minute: "2-digit", timeZoneName: "short",
+    });
+    const guests = meeting.attendees && meeting.attendees.length
+      ? " Invitations sent to " + meeting.attendees.join(", ") + "." : "";
+    $("resultWhen").textContent = "Starts " + when + "." + guests;
+    $("eventLink").classList.toggle("hidden", !meeting.event_link);
+    if (meeting.event_link) $("eventLink").href = meeting.event_link;
+    $("result").style.display = "block";
+    $("result").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    showMessage("Meeting created — your Google Meet link is below.", "success");
+  }
+
+  async function withBusy(button, work) {
+    clearMessage();
+    button.disabled = true;
+    const original = button.textContent;
+    button.textContent = "Creating…";
+    try { showResult((await work()).meeting); }
+    catch (error) { showMessage(error.message); }
+    finally { button.disabled = false; button.textContent = original; refreshStatus(); }
+  }
+
+  $("runCommand").addEventListener("click", (event) =>
+    withBusy(event.currentTarget, () =>
+      api("/api/command", { command: $("command").value, timezone })));
+
+  document.querySelectorAll(".chip").forEach((chip) =>
+    chip.addEventListener("click", () => { $("command").value = chip.textContent.trim(); $("command").focus(); }));
+
+  function formData(mode) {
+    return {
+      mode, timezone,
+      title: $("title").value,
+      date: $("date").value,
+      time: $("time").value,
+      duration_minutes: Number($("duration").value || 30),
+      attendees: $("attendees").value,
+      description: $("description").value,
+    };
+  }
+  $("instant").addEventListener("click", (event) =>
+    withBusy(event.currentTarget, () => api("/api/meetings", formData("instant"))));
+  $("schedule").addEventListener("click", (event) =>
+    withBusy(event.currentTarget, () => api("/api/meetings", formData("schedule"))));
+
+  $("copy").addEventListener("click", async () => {
+    try {
+      await navigator.clipboard.writeText(lastMeetLink);
+      showMessage("Meet link copied.", "success");
+    } catch {
+      showMessage("Copy failed — select the link above and copy it manually.");
+    }
+  });
+
+  $("login").addEventListener("click", async () => {
+    try {
+      await api("/api/login", { password: $("password").value });
+      showMessage("Unlocked.", "success");
+      refreshStatus();
+    } catch (error) { showMessage(error.message); }
+  });
+
+  $("disconnect").addEventListener("click", async () => {
+    try {
+      await api("/api/disconnect", {});
+      showMessage("Google Calendar disconnected.", "success");
+      refreshStatus();
+    } catch (error) { showMessage(error.message); }
+  });
+
+  const params = new URLSearchParams(location.search);
+  if (params.get("connected")) showMessage("Google Calendar connected. You can create meetings now.", "success");
+  if (params.get("error")) showMessage(params.get("error"));
+  if (params.toString()) history.replaceState({}, "", location.pathname);
+
+  refreshStatus();
+</script>
+</body>
+</html>

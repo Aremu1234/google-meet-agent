@@ -1,0 +1,13 @@
+services:
+  google-meet-agent:
+    build: .
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    volumes:
+      - meet-agent-data:/app/data
+    restart: unless-stopped
+
+volumes:
+  meet-agent-data:
