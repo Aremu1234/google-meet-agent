@@ -10,6 +10,8 @@ USER appuser
 
 ENV HOST=0.0.0.0 PORT=8080 TOKEN_FILE=/app/data/token.json
 EXPOSE 8080
-VOLUME ["/app/data"]
+# No VOLUME instruction: Railway rejects it ("docker VOLUME ... is not
+# supported, use Railway Volumes"). Attach a Railway Volume at /app/data
+# instead (see DEPLOY_RAILWAY.md); docker-compose.yml defines its own volume.
 
 CMD ["python", "app.py"]

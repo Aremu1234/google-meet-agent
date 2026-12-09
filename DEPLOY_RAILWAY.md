@@ -104,6 +104,11 @@ It must match `GOOGLE_REDIRECT_URI` character for character, including
 
 ## Troubleshooting
 
+- **Build fails with `dockerfile invalid: docker VOLUME ... is not
+  supported, use Railway Volumes`:** the `Dockerfile` must not contain a
+  `VOLUME` instruction — Railway manages volumes itself. Remove that line
+  (persistence comes from the Railway Volume attached in step 4) and
+  redeploy.
 - **`redirect_uri_mismatch` from Google:** the redirect URI in Google
   Cloud and `GOOGLE_REDIRECT_URI` in Railway differ. Copy the Railway
   domain again and check for a trailing slash.
